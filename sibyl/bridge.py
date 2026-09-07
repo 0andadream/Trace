@@ -14,21 +14,34 @@ import os
 import sys
 from pathlib import Path
 
+from importlib.metadata import version as pkg_version
+
 from sibyl_memory_client import MemoryClient, NotFoundError
 
 TENANT = os.environ.get("SIBYL_TENANT", "trace-alex")
 DEFAULT_DB = Path(__file__).resolve().parent.parent / ".data" / "sibyl-memory.db"
+PLUGIN_ROOT = Path.home() / ".sibyl-memory"
 
 
 def db_path() -> Path:
     raw = os.environ.get("SIBYL_MEMORY_DB")
-    return Path(raw).expanduser() if raw else DEFAULT_DB
+    path = Path(raw).expanduser() if raw else DEFAULT_DB
+    resolved = path.resolve()
+    try:
+        resolved.relative_to(PLUGIN_ROOT.resolve())
+    except ValueError:
+        return path
+    raise ValueError(
+        "SIBYL_MEMORY_DB must not be under ~/.sibyl-memory/. That directory is the "
+        "coding-agent plugin store. TRACE keeps Alex's BNPL book at .data/sibyl-memory.db."
+    )
 
 
 def client(tenant: str | None = None) -> MemoryClient:
     path = db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     tid = (tenant or TENANT).strip() or TENANT
+    # Do not pass plugin credentials.json. Cap checks stay local; this DB is Alex's book.
     return MemoryClient.local(str(path), tenant_id=tid)
 
 
@@ -170,8 +183,13 @@ def health(mem: MemoryClient) -> dict:
     relationships = mem.list_entities("relationship", limit=400)
     events = mem.read_events(limit=20)
     status = mem.free_tier_status()
+    try:
+        client_ver = pkg_version("sibyl-memory-client")
+    except Exception:
+        client_ver = "unknown"
     return {
         "engine": "sibyl-memory-client",
+        "client": client_ver,
         "db": str(db_path()),
         "tenant": mem.get_tenant(),
         "tier": mem.get_tier(),

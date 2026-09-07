@@ -4,6 +4,8 @@ Standing, limits, ceilings, and on-time/late/default classification are **not** 
 They live in TypeScript (`lib/bnpl/relationship.ts`, `lib/bnpl/policy.ts`, `lib/bnpl/ceiling.ts`)
 and run the same code on laptop and Vercel. Sibyl only **stores and recalls** entities.
 
+Local laptop uses official `sibyl-memory-client` **0.8+** (`requirements.txt`) against `.data/sibyl-memory.db`. That is not `~/.sibyl-memory/memory.db` (the coding-agent plugin). `sibyl/bridge.py` refuses the plugin path so the two stores cannot be mixed. Plugin credentials are not passed into `MemoryClient.local`. Production is still Redis: Vercel cannot persist the SQLite file.
+
 ## What Python `sibyl-memory-client` does here
 
 `sibyl/bridge.py` is a JSON stdin/stdout adapter:

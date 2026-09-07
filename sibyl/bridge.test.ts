@@ -19,6 +19,7 @@ describe("sibyl memory is load-bearing", () => {
       assert.ok(first.health?.loadBearing);
       assert.equal(first.actions.length, 24);
       assert.equal(first.health?.engine, "sibyl-memory-client");
+      assert.match(String(first.health?.client || ""), /^0\.8/);
 
       await callSibyl("append", {
         row: {
@@ -56,5 +57,24 @@ describe("sibyl memory is load-bearing", () => {
     const afterDelete = await callSibyl<{ actions: { id: string }[] }>("list", { seed: SEED_ACTIONS });
     assert.equal(afterDelete.actions.length, 24);
     assert.ok(!afterDelete.actions.some((a) => a.id === "live-learned"));
+  });
+
+  it("refuses the coding-agent plugin database path", async () => {
+    const prevDb = process.env.SIBYL_MEMORY_DB;
+    process.env.SIBYL_MEMORY_DB = path.join(process.env.HOME || "", ".sibyl-memory", "memory.db");
+    process.env.SIBYL_TENANT = "trace-test";
+    try {
+      await assert.rejects(
+        () => callSibyl("health"),
+        (err: unknown) => {
+          const message = err instanceof Error ? err.message : String(err);
+          assert.match(message, /must not be under ~\/\.sibyl-memory/);
+          return true;
+        },
+      );
+    } finally {
+      if (prevDb == null) delete process.env.SIBYL_MEMORY_DB;
+      else process.env.SIBYL_MEMORY_DB = prevDb;
+    }
   });
 });

@@ -140,7 +140,7 @@ Then `/demo` → **Run the demo** (no visitor wallet). Or `/buy` → connect →
 
 ```bash
 git clone https://github.com/0andadream/Trace.git && cd Trace
-python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt   # sibyl-memory-client>=0.6.1
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt   # sibyl-memory-client>=0.8.0
 pnpm install
 cp .env.example .env.local
 pnpm test
@@ -156,7 +156,7 @@ Other scripts: `pnpm build` / `pnpm start` (port 3002), `pnpm memory:reset`, `pn
 |---|---|
 | `XAI_API_KEY` | Optional. Alex still decides without it; the model only writes copy. |
 | `SIBYL_PYTHON` | Local Python binary (default `.venv/bin/python`). |
-| `SIBYL_MEMORY_DB` | Local SQLite path (default `.data/sibyl-memory.db`). |
+| `SIBYL_MEMORY_DB` | Local SQLite path (default `.data/sibyl-memory.db`). Must not be `~/.sibyl-memory/memory.db`. |
 | `SIBYL_TENANT` | Default `trace-alex`. |
 | `KV_REST_API_URL` / `KV_REST_API_TOKEN` | Vercel Redis. |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Same Redis, Upstash names. |
@@ -198,11 +198,13 @@ Explorer: [agent on Base Sepolia](https://sepolia.basescan.org/address/0x6F75c81
 
 Sibyl **stores and recalls**. It does not compute standing, limits, interest, or lateness. Those stay in TypeScript (`relationship.ts`, `policy.ts`, `ceiling.ts`) so laptop and Vercel use the same numbers. Detail: [`docs/sibyl-parity.md`](./docs/sibyl-parity.md).
 
+Alex’s book lives on the agent, not on each visitor’s phone. Locally that is the official Python SDK (`sibyl-memory-client` **0.8+**) and a SQLite file at `.data/sibyl-memory.db`, tenant `trace-alex`. Vercel has no durable SQLite disk, so production keeps the **same entities** in Redis with no TTL. The `sibyl init` plugin DB at `~/.sibyl-memory/memory.db` is for Grok/Codex on this laptop. It is not TRACE’s BNPL store. The bridge refuses that path.
+
 **What is stored now** for the product: `USER_RELATIONSHIP` per wallet — purchases, installment schedules, outcomes (`on_time` / `late` / `defaulted` / `active`), quotes, overrides, and a compact `snapshot` (`last_outcome`, `open_plans`, `standing`, `trust_note`). Standing and limit are **recomputed on read**, not trusted as stored fields. `ONCHAIN_SIGNAL` is fetched fresh and never written as history.
 
 | Path | When | Storage |
 |---|---|---|
-| Python `sibyl/bridge.py` | Laptop, if `.venv/bin/python` exists | SQLite (`SIBYL_MEMORY_DB`) |
+| Python `sibyl/bridge.py` | Laptop, if `.venv/bin/python` exists | Official `sibyl-memory-client` 0.8+, SQLite (`SIBYL_MEMORY_DB`, default `.data/sibyl-memory.db`) |
 | Node `lib/memory/engine.ts` + `persist.ts` | Always available; **required on Vercel** | Redis keys, no TTL on history. File fallback `.data/sibyl-memory.json` **off** Vercel |
 
 On Vercel (`VERCEL=1`), Redis must ping. If it does not, APIs return **503** (`Sibyl unavailable`) instead of an empty book. Redis keys look like `sibyl:{tenant}:rel:{wallet}`. Locks use `SET NX EX 8` only.

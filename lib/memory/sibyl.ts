@@ -14,6 +14,7 @@ export class SibylUnavailable extends Error {
 
 export type SibylHealth = {
   engine: string;
+  client?: string;
   db: string;
   tenant: string;
   tier: string;
